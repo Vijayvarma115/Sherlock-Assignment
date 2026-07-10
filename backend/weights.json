@@ -1,0 +1,12 @@
+{
+  "email_exact_match": 4.5,
+  "name_fuzzy_match": 2.26,
+  "interviewer_list_exclusion": 5.1,
+  "email_domain_heuristic": 1.86,
+  "activity_answering_ratio": 1.6334,
+  "transcript_role_classifier": 1.37,
+  "silent_observer_damping": 2.0,
+  "face_continuity_bonus": 1.0,
+  "llm_judge_meta_signal": 1.58,
+  "sole_non_interviewer_bonus": 1.48
+}

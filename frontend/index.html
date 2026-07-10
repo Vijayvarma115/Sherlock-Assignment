@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sherlock — Live Candidate Identification</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#14161c;
+    --surface:#1b1e26;
+    --surface-raised:#22262f;
+    --hairline:#33384433;
+    --text:#e9e6dd;
+    --text-dim:#9a9ca6;
+    --amber:#d4a73d;
+    --cyan:#4fc3b0;
+    --red:#d65a4a;
+    --gray-stamp:#5a5f6b;
+    --mono:'IBM Plex Mono', ui-monospace, monospace;
+    --sans:'IBM Plex Sans', system-ui, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--ink); color:var(--text);
+    font-family:var(--sans); min-height:100vh;
+    background-image:
+      radial-gradient(circle at 10% 0%, #ffffff08 0%, transparent 40%),
+      radial-gradient(circle at 90% 100%, #ffffff05 0%, transparent 40%);
+  }
+  header{
+    padding:22px 28px 18px; border-bottom:1px solid var(--hairline);
+    display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  }
+  .brand{display:flex; align-items:baseline; gap:12px;}
+  .brand h1{
+    font-family:var(--mono); font-size:19px; letter-spacing:0.14em; margin:0;
+    text-transform:uppercase; font-weight:700;
+  }
+  .brand .case-no{font-family:var(--mono); font-size:12px; color:var(--text-dim);}
+  .rec{display:flex; align-items:center; gap:7px; font-family:var(--mono); font-size:11px; color:var(--text-dim); letter-spacing:.08em;}
+  .rec .dot{width:8px; height:8px; border-radius:50%; background:var(--red); animation:pulse 1.4s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.25;}}
+
+  .tabs{
+    display:flex; gap:6px; padding:16px 28px 0; flex-wrap:wrap;
+  }
+  .tab{
+    font-family:var(--mono); font-size:11.5px; padding:8px 12px; cursor:pointer;
+    background:var(--surface); border:1px solid var(--hairline); border-bottom:none;
+    border-radius:6px 6px 0 0; color:var(--text-dim); letter-spacing:.03em;
+    transition:all .15s;
+  }
+  .tab:hover{color:var(--text);}
+  .tab.active{background:var(--surface-raised); color:var(--amber); border-color:var(--amber)55;}
+
+  .controls{
+    display:flex; align-items:center; gap:14px; padding:14px 28px 20px;
+    background:var(--surface-raised); border-bottom:1px solid var(--hairline);
+  }
+  button.run{
+    font-family:var(--mono); font-size:12.5px; letter-spacing:.06em; text-transform:uppercase;
+    background:var(--amber); color:#1b1e26; border:none; padding:10px 18px; border-radius:5px;
+    cursor:pointer; font-weight:700; transition:transform .1s;
+  }
+  button.run:hover{transform:translateY(-1px);}
+  button.run:disabled{opacity:.5; cursor:default; transform:none;}
+  .meta-line{font-family:var(--mono); font-size:12px; color:var(--text-dim);}
+  .meta-line b{color:var(--text);}
+
+  main{padding:26px 28px 60px; max-width:1180px; margin:0 auto;}
+
+  .verdict-banner{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--surface); border:1px solid var(--hairline); border-radius:10px;
+    padding:18px 22px; margin-bottom:22px; gap:16px; flex-wrap:wrap;
+  }
+  .verdict-left{display:flex; align-items:center; gap:16px;}
+  .stamp{
+    font-family:var(--mono); font-weight:700; font-size:13px; letter-spacing:.1em;
+    padding:7px 14px; border-radius:4px; border:2px solid currentColor;
+    transform:rotate(-3deg); text-transform:uppercase;
+  }
+  .stamp.CONFIRMED{color:var(--cyan);}
+  .stamp.LIKELY{color:var(--amber);}
+  .stamp.AMBIGUOUS{color:var(--red);}
+  .stamp.INSUFFICIENT_EVIDENCE, .stamp.NO_CANDIDATE_DETECTED{color:var(--gray-stamp);}
+  .verdict-note{font-family:var(--sans); font-size:13.5px; color:var(--text-dim); max-width:640px; line-height:1.5;}
+  .t-clock{font-family:var(--mono); font-size:12px; color:var(--text-dim); white-space:nowrap;}
+
+  .board{display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:16px;}
+  .dossier{
+    background:var(--surface); border:1px solid var(--hairline); border-radius:10px;
+    padding:16px 18px; position:relative; overflow:hidden;
+  }
+  .dossier.top{border-color:var(--amber)66; box-shadow:0 0 0 1px #d4a73d22;}
+  .dossier .name-row{display:flex; justify-content:space-between; align-items:flex-start; gap:8px;}
+  .dossier .name{font-family:var(--mono); font-size:14.5px; font-weight:600;}
+  .dossier .pid{font-family:var(--mono); font-size:10.5px; color:var(--text-dim);}
+  .conf-nums{display:flex; gap:14px; margin:10px 0 6px; font-family:var(--mono);}
+  .conf-nums .num{font-size:20px; font-weight:700;}
+  .conf-nums .lbl{font-size:9.5px; color:var(--text-dim); letter-spacing:.05em; text-transform:uppercase;}
+  .meter{height:8px; border-radius:4px; background:#00000055; overflow:hidden; margin-bottom:12px;}
+  .meter-fill{height:100%; background:linear-gradient(90deg, var(--cyan), var(--amber)); transition:width .4s ease;}
+  .signals{border-top:1px dashed var(--hairline); padding-top:10px; display:flex; flex-direction:column; gap:7px;}
+  .signal-row{font-family:var(--mono); font-size:11px; line-height:1.45;}
+  .signal-row .sig-head{display:flex; justify-content:space-between; color:var(--text-dim);}
+  .signal-row .sig-name{color:var(--text);}
+  .signal-row .contrib.pos{color:var(--cyan);}
+  .signal-row .contrib.neg{color:var(--red);}
+  .signal-row .sig-reason{color:var(--text-dim); font-family:var(--sans); font-size:11.5px;}
+
+  .redacted{
+    background:var(--surface); border:1px solid var(--hairline); border-radius:10px;
+    padding:14px 18px; display:flex; align-items:center; gap:12px; opacity:.6;
+  }
+  .redacted .bar{height:12px; flex:1; background:repeating-linear-gradient(45deg,#000,#000 4px,#111 4px,#111 8px); border-radius:2px;}
+  .redacted .label{font-family:var(--mono); font-size:10.5px; color:var(--text-dim); white-space:nowrap;}
+
+  footer.report{
+    margin-top:24px; background:var(--surface); border:1px solid var(--hairline); border-radius:10px;
+    padding:16px 20px; font-family:var(--sans); font-size:13.5px; line-height:1.6; color:var(--text-dim);
+  }
+  footer.report b{color:var(--amber); font-family:var(--mono); font-size:11px; letter-spacing:.06em;}
+
+  .empty-state{color:var(--text-dim); font-family:var(--mono); font-size:12.5px; padding:40px 0; text-align:center;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Sherlock // Candidate ID</h1>
+    <span class="case-no" id="caseNo">case: —</span>
+  </div>
+  <div class="rec" id="recIndicator" style="display:none;"><span class="dot"></span> LIVE — REPLAYING MEETING FEED</div>
+</header>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="controls">
+  <button class="run" id="runBtn">▶ Run Case</button>
+  <span class="meta-line" id="scenarioDesc">Select a scenario tab, then run.</span>
+</div>
+
+<main>
+  <div class="verdict-banner">
+    <div class="verdict-left">
+      <div class="stamp INSUFFICIENT_EVIDENCE" id="stamp">STANDBY</div>
+      <div class="verdict-note" id="verdictNote">No case running yet. Pick a scenario above and press Run Case.</div>
+    </div>
+    <div class="t-clock" id="clock">t = 0s</div>
+  </div>
+
+  <div class="board" id="board">
+    <div class="empty-state">— evidence board is empty —</div>
+  </div>
+
+  <footer class="report" id="report" style="display:none;">
+    <b>ANALYST NOTE</b>
+    <div id="reportText"></div>
+  </footer>
+</main>
+
+<script>
+const SCENARIOS = {
+  "standard": "Baseline: names, emails, and roles all line up cleanly.",
+  "device_name_join": "Candidate joins display-named 'MacBook Pro' — zero name evidence.",
+  "nickname": "Calendar says 'Robert Chen'; candidate joins as 'Rob C'.",
+  "wrong_name_in_calendar": "The ATS candidate name itself has a typo — metadata is the unreliable signal here.",
+  "multiple_interviewers": "Three-person interview panel plus one candidate.",
+  "display_name_change_midcall": "Candidate joins as 'iPhone', renames mid-call to their real name.",
+  "silent_observers": "Two silent camera-off observers (HR shadow + guest) alongside the real interview.",
+  "ambiguous_two_speakers": "Two participants, symmetric evidence — correct answer is to admit uncertainty.",
+};
+
+let currentScenario = null;
+let ws = null;
+
+function buildTabs(){
+  const tabsEl = document.getElementById('tabs');
+  Object.keys(SCENARIOS).forEach((name, i) => {
+    const tab = document.createElement('div');
+    tab.className = 'tab' + (i===0 ? ' active' : '');
+    tab.textContent = name.replaceAll('_',' ');
+    tab.onclick = () => selectScenario(name, tab);
+    tabsEl.appendChild(tab);
+  });
+  selectScenario(Object.keys(SCENARIOS)[0], tabsEl.children[0]);
+}
+
+function selectScenario(name, tabEl){
+  currentScenario = name;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  tabEl.classList.add('active');
+  document.getElementById('scenarioDesc').textContent = SCENARIOS[name];
+  document.getElementById('caseNo').textContent = 'case: ' + name;
+  resetBoard();
+}
+
+function resetBoard(){
+  document.getElementById('board').innerHTML = '<div class="empty-state">— evidence board is empty —</div>';
+  document.getElementById('report').style.display = 'none';
+  document.getElementById('clock').textContent = 't = 0s';
+  setStamp('INSUFFICIENT_EVIDENCE', 'STANDBY');
+  document.getElementById('verdictNote').textContent = 'No case running yet. Pick a scenario above and press Run Case.';
+}
+
+function setStamp(decision, label){
+  const el = document.getElementById('stamp');
+  el.className = 'stamp ' + decision;
+  el.textContent = label || decision.replaceAll('_',' ');
+}
+
+function runCase(){
+  if (ws) { ws.close(); ws = null; }
+  resetBoard();
+  document.getElementById('recIndicator').style.display = 'flex';
+  document.getElementById('runBtn').disabled = true;
+
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws/${currentScenario}`);
+
+  ws.onmessage = (msg) => {
+    const data = JSON.parse(msg.data);
+    if (data.done) {
+      document.getElementById('recIndicator').style.display = 'none';
+      document.getElementById('runBtn').disabled = false;
+      return;
+    }
+    if (data.error) {
+      document.getElementById('verdictNote').textContent = 'Error: ' + data.error;
+      return;
+    }
+    render(data);
+  };
+  ws.onerror = () => {
+    document.getElementById('verdictNote').textContent =
+      'WebSocket connection failed. Is the server running (python -m backend.main --serve)?';
+    document.getElementById('runBtn').disabled = false;
+  };
+}
+
+function render(snap){
+  document.getElementById('clock').textContent = 't = ' + Math.round(snap.t) + 's';
+  setStamp(snap.decision);
+
+  const noteMap = {
+    CONFIRMED: 'High-confidence identification — evidence from multiple independent signals converges.',
+    LIKELY: 'Leading candidate identified, but confidence has not yet crossed the confirmation threshold.',
+    AMBIGUOUS: 'Two or more participants carry comparable evidence — flagging for human review instead of guessing.',
+    INSUFFICIENT_EVIDENCE: 'Not enough signal has arrived yet to make a call.',
+    NO_CANDIDATE_DETECTED: 'No participants observed yet.',
+  };
+  document.getElementById('verdictNote').textContent = noteMap[snap.decision] || '';
+
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+
+  if (!snap.ranking || snap.ranking.length === 0){
+    board.innerHTML = '<div class="empty-state">— no participants observed yet —</div>';
+  }
+
+  snap.ranking.forEach((r, i) => {
+    const p = snap.participants[r.participant_id] || {};
+    const card = document.createElement('div');
+    card.className = 'dossier' + (i===0 ? ' top' : '');
+    const pct = Math.round(r.relative_confidence * 100);
+    card.innerHTML = `
+      <div class="name-row">
+        <div>
+          <div class="name">${escapeHtml(p.display_name || '?')}</div>
+          <div class="pid">${r.participant_id}${p.name_history && p.name_history.length>1 ? ' · renamed mid-call' : ''}</div>
+        </div>
+      </div>
+      <div class="conf-nums">
+        <div><div class="num">${pct}%</div><div class="lbl">relative rank</div></div>
+        <div><div class="num">${Math.round(r.absolute_confidence*100)}%</div><div class="lbl">absolute conf.</div></div>
+      </div>
+      <div class="meter"><div class="meter-fill" style="width:${pct}%"></div></div>
+      <div class="signals">
+        ${r.top_signals.map(s => `
+          <div class="signal-row">
+            <div class="sig-head">
+              <span class="sig-name">${s.signal}</span>
+              <span class="contrib ${s.contribution>=0?'pos':'neg'}">${s.contribution>=0?'+':''}${s.contribution.toFixed(2)}</span>
+            </div>
+            <div class="sig-reason">${escapeHtml(s.reason)}</div>
+          </div>`).join('')}
+      </div>
+    `;
+    board.appendChild(card);
+  });
+
+  if (snap.excluded && snap.excluded.length){
+    snap.excluded.forEach(pid => {
+      const p = snap.participants[pid] || {};
+      const row = document.createElement('div');
+      row.className = 'redacted';
+      row.innerHTML = `<div class="bar"></div><div class="label">${escapeHtml(p.display_name || pid)} — matched interviewer list, excluded</div>`;
+      board.appendChild(row);
+    });
+  }
+
+  if (snap.explanation){
+    document.getElementById('report').style.display = 'block';
+    document.getElementById('reportText').textContent = snap.explanation;
+  }
+}
+
+function escapeHtml(s){
+  const d = document.createElement('div');
+  d.textContent = s ?? '';
+  return d.innerHTML;
+}
+
+document.getElementById('runBtn').addEventListener('click', runCase);
+buildTabs();
+</script>
+</body>
+</html>

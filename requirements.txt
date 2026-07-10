@@ -1,0 +1,11 @@
+# Core (CLI demo mode needs nothing beyond stdlib — this is only for --serve and tests)
+fastapi>=0.110
+uvicorn[standard]>=0.29
+websockets>=12.0
+
+# Testing
+pytest>=8.0
+
+# Optional: enables the LLM judge agent + nicer natural-language explanations.
+# The system runs fully without this — see backend/llm_client.py fallback path.
+groq>=0.11
